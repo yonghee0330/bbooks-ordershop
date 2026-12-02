@@ -1,5 +1,5 @@
 {
-"generatedAt": "2026-12-02T15:28",
+"generatedAt": "2026-12-02T17:36",
 "source": "live.xlsx",
 "items": [
 {
@@ -5010,13 +5010,25 @@
 "shelf": "A-0",
 "shelfName": "레퍼런스북샵",
 "cat": "새책(도매)",
+"title": "한국괴담록 (전혜진)",
+"barcode": "",
+"price": 19000,
+"listPrice": 19000,
+"publisher": "동녘",
+"stock": 1,
+"added": "2026-12-02"
+},
+{
+"shelf": "A-0",
+"shelfName": "레퍼런스북샵",
+"cat": "새책(도매)",
 "title": "호루몽 (신숙옥, 이일하)",
 "barcode": "",
 "price": 21800,
 "listPrice": 21800,
 "publisher": "라우더북스",
 "stock": 1,
-"added": "2026-11-27"
+"added": "2026-12-02"
 },
 {
 "shelf": "A-0",
@@ -12111,6 +12123,18 @@
 "added": "2026-11-04"
 },
 {
+"shelf": "C-93",
+"shelfName": "동서남북",
+"cat": "새책(도매)",
+"title": "미래에는( 라울 리에토 구리디)",
+"barcode": "",
+"price": 17000,
+"listPrice": 17000,
+"publisher": "나무말미",
+"stock": 1,
+"added": "2026-12-02"
+},
+{
 "shelf": "C-94",
 "shelfName": "지리산책방",
 "cat": "새책(도매)",
@@ -14137,6 +14161,42 @@
 "publisher": "은행나무",
 "stock": 1,
 "added": "2026-11-07"
+},
+{
+"shelf": "C-99",
+"shelfName": "새미,콤마",
+"cat": "새책(도매)",
+"title": "막대기 아빠 (줄리아 도널드슨 (옮긴이 노은정))",
+"barcode": "",
+"price": 14000,
+"listPrice": 14000,
+"publisher": "비룡소",
+"stock": 3,
+"added": "2026-12-02"
+},
+{
+"shelf": "C-99",
+"shelfName": "새미,콤마",
+"cat": "새책(도매)",
+"title": "산타는 어떻게 굴뚝을 내려갈까? (맥 바넷 (옮긴이 서남희))",
+"barcode": "",
+"price": 17000,
+"listPrice": 17000,
+"publisher": "주니어RHK",
+"stock": 2,
+"added": "2026-12-02"
+},
+{
+"shelf": "C-99",
+"shelfName": "새미,콤마",
+"cat": "새책(도매)",
+"title": "크리스마스 극장 ((옮긴이 봉봉))",
+"barcode": "",
+"price": 18000,
+"listPrice": 18000,
+"publisher": "미운오리새끼",
+"stock": 3,
+"added": "2026-12-02"
 },
 {
 "shelf": "C-100",

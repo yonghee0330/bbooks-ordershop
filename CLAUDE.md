@@ -13,3 +13,4 @@ shop.bbooks.co.kr 교체용(GitHub Pages, docs/CNAME). 입금: 카카오뱅크 7
 
 ## 표지·소개 수동 입력 (카카오책에서 못 찾은 책)
 `python3 tools/edit_book.py missing`(목록) / `set "제목" --cover 이미지|URL --desc "소개" [--author --publisher --title]` / `show` / `unset`. 값은 site/data/overrides.json + site/covers/ (update.sh·kakao_link.py 를 다시 돌려도 유지, 수동 값이 우선). 이미지는 가로 600px JPEG 로 자동 축소. 사용자가 채팅에 이미지·소개글을 주면 이 도구로 넣고 deploy.sh → 확인 후 push.
+- 표지 직접 찾기(2026-12-02 정리): 브라우저 패널에서 ① 교보 search.kyobobook.co.kr(스크립트 연속 요청은 차단됨 → 브라우저 탭 안 fetch, 6초 간격, 표지 `contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/{ISBN}.jpg`) ② 알라딘 검색(독립출판·잡지도 많음, 표지 `image.aladin.co.kr/product/…/cover500/{코드}_1.jpg`) ③ 인디펍 indiepub.kr·주책공사 lordbook04.com(Cafe24 `/product/search.html?keyword=`, 상세의 `img.BigImage`) ④ 구글 이미지(인스타 사진만 있는 점주 자작 책, 썸네일 품질). ISBN 을 찾으면 카카오 ISBN 검색으로 소개를 붙인다. 네이버 검색은 브라우저 패널에서 막혀 있음. 인디펍 이미지는 흰 여백이 넓어 잘라서 씀.

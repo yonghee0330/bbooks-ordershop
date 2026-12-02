@@ -21,7 +21,7 @@ ov = json.loads(OV.read_text()) if OV.exists() else {}
 def titles(): return sorted({i["title"] for i in inv})
 def find(q):
     exact = [t for t in titles() if t == q or norm(t) == norm(q)]
-    if exact: return exact
+    if exact: return exact[:1]   # 띄어쓰기만 다른 같은 제목은 같은 키(norm)라 하나만 고쳐도 모두 반영
     return [t for t in titles() if norm(q) in norm(t)]
 def status(t):
     k = norm(t); b = books.get(k); o = ov.get(k)

@@ -61,7 +61,9 @@ for ws in wb:
         if k not in stock: k = title_idx.get(norm(r[21]))
         if k: sold[k] += num(r[23])
     for k, d in stock.items():
-        cur = d["cur"] if d["cur"] is not None else d["in"] - sold[k] - d["adj"]
+        # 시트 I열(현재고 수식)만 믿는다 — Shop.gs 실시간 스냅샷과 같은 기준.
+        # (I열이 빈 행을 입고-판매로 따로 계산하면 같은 책의 추가 입고행·-1 정정행이 중복 재고로 잡혔음)
+        cur = d["cur"] or 0
         if cur <= 0 or d["cat"] == "굿즈" or d["cat"] is None and False: continue
         items.append({"shelf": sid, "shelfName": o.get("name", sid), "cat": d["cat"] or "", "title": d["title"],
                       "barcode": d["barcode"], "price": int(d["price"]), "listPrice": int(d["list"]),

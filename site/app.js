@@ -32,7 +32,8 @@
   const byId = id => booksById.get(id);
   const hrefFor = i => "#/book/" + encodeURIComponent(i.id);
   const byNew = (a, b) => (b.added || "").localeCompare(a.added || "");
-  const byRecommend = (a, b) => Number(Boolean(b.cover)) - Number(Boolean(a.cover)) || byNew(a, b);
+  const real = i => Boolean(i.cover) && !i.typo;   // 타이포 표지(직접 만든 글자 표지)는 진짜 표지로 치지 않음
+  const byRecommend = (a, b) => Number(real(b)) - Number(real(a)) || byNew(a, b);
   const defaultSort = NOCOVER ? "title" : "recommend";
   st.sort = defaultSort;
 
@@ -67,6 +68,7 @@
     for (const [k, o] of Object.entries(overrides)) {
       const b = { ...(BOOKS[k] || {}) };
       if (o.cover) b.thumbnail = o.cover;
+      b.typo = Boolean(o.typo);
       if (o.desc) b.contents = o.desc;
       if (o.title) b.title = o.title;
       if (o.author) b.authors = [o.author];
@@ -79,7 +81,7 @@
       return {
         ...i, id: i.shelf + "|" + (i.barcode || norm(i.title)), name: b?.title || t0,
         author: b ? (b.authors || []).join(", ") : hint, pub: b?.publisher || i.publisher,
-        cover: b?.thumbnail || "", book: b || null
+        cover: b?.thumbnail || "", typo: Boolean(b?.typo), book: b || null
       };
     }).filter(i => i.stock > 0 && !(C.hideShelves || []).includes(i.shelf)
       && !(C.hideTitleWords || []).some(w => i.title.includes(w))
@@ -101,7 +103,7 @@
       <span><b>${shelves.size.toLocaleString()}</b>개 운영 서가</span>`;
     if (NOCOVER) {
       $("#workView").hidden = false;
-      $("#workView").textContent = `표지 등록 작업용 · 표지가 없는 책 ${L.filter(i => !i.cover).length.toLocaleString()}종`;
+      $("#workView").textContent = `표지 등록 작업용 · 표지가 없는 책 ${L.filter(i => !real(i)).length.toLocaleString()}종`;
     }
     ready = true;
     $("#grid").setAttribute("aria-busy", "false");
@@ -113,7 +115,7 @@
   function filtered() {
     const q = norm(st.q);
     const range = ranges[st.price];
-    const r = L.filter(i => (!NOCOVER || !i.cover) && (!st.shelf || i.shelf === st.shelf)
+    const r = L.filter(i => (!NOCOVER || !real(i)) && (!st.shelf || i.shelf === st.shelf)
       && (!st.cat || catOf(i) === st.cat) && (!range || (i.price >= range[0] && i.price < range[1]))
       && (!q || norm([i.name, i.title, i.author, i.pub, i.shelfName, i.shelf].join(" ")).includes(q)));
     const by = {
@@ -176,10 +178,10 @@
       while (out.length < n && qs.some(q => q.length)) qs.forEach(q => { if (q.length && out.length < n) out.push(q.shift()) });
       return out;
     };
-    let recent = mix(L.filter(i => i.added && i.cover).sort(byNew).filter(uniqBy()).slice(0, 80), 12);
+    let recent = mix(L.filter(i => i.added && real(i)).sort(byNew).filter(uniqBy()).slice(0, 80), 12);
     if (recent.length < 6) recent = [...L].filter(i => i.added).sort(byNew).slice(0, 12);
     const direct = L.filter(i => i.shelf === "B").sort(byRecommend).slice(0, 6);
-    const used = mix(L.filter(i => catOf(i) === "중고" && i.cover).sort(byRecommend).filter(uniqBy()), 6);
+    const used = mix(L.filter(i => catOf(i) === "중고" && real(i)).sort(byRecommend).filter(uniqBy()), 6);
     for (const [section, rail, books] of [
       ["newSection", "newBooks", recent], ["directSection", "directBooks", direct], ["usedSection", "usedBooks", used]
     ]) {
@@ -188,7 +190,7 @@
     }
 
     const owners = [...shelves.values()].filter(s => s.i.shelf !== "B")
-      .sort((a, b) => b.books.filter(i => i.cover).length - a.books.filter(i => i.cover).length).slice(0, 8);
+      .sort((a, b) => b.books.filter(real).length - a.books.filter(real).length).slice(0, 8);
     $("#ownerSection").hidden = !owners.length;
     $("#ownerShelves").innerHTML = owners.map(({ i, units, books }) => {
       const covers = [...books].sort(byRecommend).slice(0, 3).map(b => bookCover(b, "shelf-thumb")).join("");
@@ -286,7 +288,7 @@
             });
           });
           if (NOCOVER && !activeDetail) {
-            $("#workView").textContent = `표지 등록 작업용 · 표지가 없는 책 ${L.filter(x => !x.cover).length.toLocaleString()}종`;
+            $("#workView").textContent = `표지 등록 작업용 · 표지가 없는 책 ${L.filter(x => !real(x)).length.toLocaleString()}종`;
             render();
           }
         } catch {} finally {

@@ -112,7 +112,7 @@ if __name__ == "__main__":
             p = os.path.join(tmp, hashlib.md5(t.encode()).hexdigest()[:10] + ".jpg")
             make(t, shelf=f"{i.get('shelf','')} {i.get('shelfName','')}".strip(), label=label_of(i)).save(p, quality=90)
             if dry: print("만듦:", t); continue
-            r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/edit_book.py"), "set", t, "--cover", p], capture_output=True, text=True)
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/edit_book.py"), "set", t, "--cover", p, "--typo"], capture_output=True, text=True)
             print((r.stdout or r.stderr).strip().splitlines()[-1][:80]); done.append(t)
         if done:
             with open(os.path.join(ROOT, "data/typo_covers.txt"), "a") as fh:

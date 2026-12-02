@@ -30,7 +30,7 @@ def status(t):
 ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
 sub.add_parser("missing"); sh = sub.add_parser("show"); sh.add_argument("q")
 st = sub.add_parser("set"); st.add_argument("q"); st.add_argument("--cover"); st.add_argument("--desc"); st.add_argument("--desc-file")
-st.add_argument("--author"); st.add_argument("--publisher"); st.add_argument("--title"); st.add_argument("--keep-url", action="store_true", help="주소를 내려받지 않고 그대로 연결")
+st.add_argument("--author"); st.add_argument("--publisher"); st.add_argument("--title"); st.add_argument("--typo", action="store_true", help="글자로 만든 임시 표지(진짜 표지 찾기 전까지)"); st.add_argument("--keep-url", action="store_true", help="주소를 내려받지 않고 그대로 연결")
 us = sub.add_parser("unset"); us.add_argument("q")
 rn = sub.add_parser("rename"); rn.add_argument("new", help="시트에서 고친 새 제목(재고에 있어야 함)"); rn.add_argument("--from", dest="old", help="예전 제목 일부(생략하면 연결이 끊긴 수동 값 중 하나를 자동 선택)")
 sub.add_parser("orphans")
@@ -81,9 +81,11 @@ if a.cover:
         r = subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", "--resampleWidth", "600", str(p), "--out", str(dst)], capture_output=True, text=True)
         if r.returncode or not dst.exists(): shutil.copy(p, dst)
         rec["cover"] = "covers/" + name
+    if a.typo: rec["typo"] = True
+    else: rec.pop("typo", None)   # 진짜 표지를 넣으면 임시 표지 표시를 지움
 if a.desc_file: rec["desc"] = pathlib.Path(a.desc_file).expanduser().read_text().strip()
 if a.desc: rec["desc"] = a.desc.strip()
 for f in ("author", "publisher", "title"):
     if getattr(a, f): rec[f] = getattr(a, f)
 ov[k] = rec; OV.write_text(json.dumps(ov, ensure_ascii=False, indent=1))
-print("저장:", t, "→", {x: (v[:40] + "…" if len(v) > 40 else v) for x, v in rec.items()})
+print("저장:", t, "→", {x: (str(v)[:40] + "…" if len(str(v)) > 40 else v) for x, v in rec.items()})

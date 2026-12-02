@@ -36,6 +36,23 @@
   const byRecommend = (a, b) => Number(real(b)) - Number(real(a)) || byNew(a, b);
   const defaultSort = NOCOVER ? "title" : "recommend";
   st.sort = defaultSort;
+  // 필터 상태를 주소(?shelf=A-0&cat=중고&price=under10&q=…&sort=new)에 담아 그대로 공유할 수 있게 한다
+  const URL_KEYS = ["shelf", "cat", "price", "q", "sort"];
+  const P0 = new URLSearchParams(location.search);
+  URL_KEYS.forEach(k => { if (P0.get(k)) st[k] = P0.get(k); });
+  function listUrl() {
+    const p = new URLSearchParams(location.search);
+    URL_KEYS.forEach(k => {
+      const v = k === "sort" ? (st.sort !== defaultSort ? st.sort : "") : String(st[k] || "").trim();
+      v ? p.set(k, v) : p.delete(k);
+    });
+    const s = p.toString();
+    return location.pathname + (s ? "?" + s : "");
+  }
+  const syncUrl = () => {
+    const u = listUrl() + location.hash;
+    if (u !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", u);
+  };
 
   async function load() {
     const live = async () => {
@@ -99,7 +116,11 @@
       .sort((a, b) => a.i.shelf.localeCompare(b.i.shelf, "ko", { numeric: true }));
     $("#shelf").insertAdjacentHTML("beforeend", owners.map(({ i, books }) =>
       `<option value="${esc(i.shelf)}">${esc(shelfOf(i))} (${books.length.toLocaleString()}종)</option>`).join(""));
-    $("#stats").innerHTML = `<span><b>${L.reduce((a, i) => a + Number(i.stock), 0).toLocaleString()}</b>권 주문 가능</span>
+    if (st.shelf && st.shelf !== "B" && !shelves.has(st.shelf)) {   // ?shelf=레퍼런스북샵 처럼 이름으로 와도 찾아 준다
+      const hit = [...shelves.values()].find(s => norm(s.i.shelfName).includes(norm(st.shelf)));
+      if (hit) st.shelf = hit.i.shelf;
+    }
+    $("#stats").innerHTML =`<span><b>${L.reduce((a, i) => a + Number(i.stock), 0).toLocaleString()}</b>권 주문 가능</span>
       <span><b>${shelves.size.toLocaleString()}</b>개 운영 서가</span>`;
     if (NOCOVER) {
       $("#workView").hidden = false;
@@ -226,8 +247,10 @@
     ];
     $("#filters").hidden = !searching;
     $("#filters").innerHTML = filters.filter(([, label]) => label).map(([key, label]) =>
-      `<button type="button" class="chip" data-clear="${key}" aria-label="${esc(label)} 필터 해제">${esc(label)} <span aria-hidden="true">×</span></button>`).join("");
+      `<button type="button" class="chip" data-clear="${key}" aria-label="${esc(label)} 필터 해제">${esc(label)} <span aria-hidden="true">×</span></button>`).join("")
+      + (searching ? `<button type="button" class="chip chip-share" data-share>이 목록 링크 복사</button>` : "");
     if (!ready) return;
+    syncUrl();
 
     if (!searching && !NOCOVER) drawHome();
     const r = filtered(), vis = r.slice(append ? st.shown - PAGE : 0, st.shown);
@@ -820,6 +843,10 @@
     if ("shelf" in d) return browse({ shelf: d.shelf }, "results");
     if ("new" in d) return browse({ sort: "new" }, "results");
     if ("clear" in d) return browse({ [d.clear]: "" }, "results");
+    if ("share" in d) {
+      const url = location.origin + listUrl(), done = t => { el.textContent = t; setTimeout(() => { el.textContent = "이 목록 링크 복사"; }, 2000); };
+      return navigator.clipboard.writeText(url).then(() => done("링크를 복사했어요"), () => { window.prompt("이 주소를 복사해 주세요", url); });
+    }
     if ("shelfPicker" in d) {
       window.scrollTo(0, 0);
       const select = $("#shelf");

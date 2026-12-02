@@ -400,6 +400,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 }
 .chip:hover { border-color: var(--head); }
 .chip span { margin-left: 3px; }
+.chip-share { background: #fff; border-style: dashed; color: var(--head); }
 .work-view { margin-top: 24px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--warn); }
 .grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px var(--card-gap, 18px); }
 

@@ -1352,7 +1352,10 @@
  },
  "외서영문thinkingofyou팝업북": {
   "cover": "covers/c-85b0ab20b5.jpg",
-  "typo": true
+  "desc": "미국의 아티스트 몰리 해치(Molly Hatch)가 디자인한 이 특별한 팝업북은 책장을 펼치는 순간, 감탄을 자아내는 꽃다발이 피어난다. 단순히 읽는 책이 아닌, ‘감성을 전하는 오브제’로서의 가치를 담고 있는 작품이다. 꽃이라는 상징적인 언어로 자신을 표현하는 빅토리아 시대의 관념을 새롭게 해석한 책 『부케북 : Thinking Of You』에는 격려와 지지의 메시지를 전할 수 있는 엄선된 꽃들로 구성되어 있다. 책장을 넘기면 꽃과 그 꽃에 관한 설명, 선물 받는 사람을 위한 특별한 메시지 카드를 만날 수 있다.",
+  "author": "몰리 해치",
+  "publisher": "더모던",
+  "title": "Thinking of You (부케 팝업북)"
  },
  "이또한지나가겠지만": {
   "cover": "covers/c-f323ec3d94.jpg",
@@ -1474,5 +1477,145 @@
   "author": "구리디 (옮긴이 이숙진)",
   "publisher": "나무말미",
   "title": "미래에는"
+ },
+ "sos물야요": {
+  "cover": "covers/c-9594f303dd.jpg",
+  "typo": true
+ },
+ "도서초판본인간실격미니북": {
+  "cover": "covers/c-e0df00d059.jpg",
+  "typo": true
+ },
+ "도서초판본자기만의방미니북": {
+  "cover": "covers/c-f16bd6181d.jpg",
+  "typo": true
+ },
+ "도서초판본지킬박사와하이드미니북": {
+  "cover": "covers/c-38e1dc92a3.jpg",
+  "typo": true
+ },
+ "도서초판본하늘과바람과별과시미니북": {
+  "cover": "covers/c-0aa44cf387.jpg",
+  "typo": true
+ },
+ "득템서가새책엄마의마음": {
+  "cover": "covers/c-b72b3aab89.jpg",
+  "typo": true
+ },
+ "과연사이다지은이": {
+  "cover": "covers/c-8d2f6e5b7b.jpg",
+  "typo": true
+ },
+ "교사론아우구스티누스": {
+  "cover": "covers/c-5f80cea3e0.jpg",
+  "typo": true
+ },
+ "그곳에서inthere돌바람해녀현홍아선": {
+  "cover": "covers/c-39069dce3b.jpg",
+  "typo": true
+ },
+ "나를버리기전에분해해보았다이혜란": {
+  "cover": "covers/c-3f45e4cd74.jpg",
+  "typo": true
+ },
+ "내마음의구멍아나예나스김유경옮김": {
+  "cover": "covers/c-62fb836517.jpg",
+  "typo": true
+ },
+ "내마음의보석아나예나스김유경옮김": {
+  "cover": "covers/c-e3f32368a3.jpg",
+  "typo": true
+ },
+ "누구게최정선": {
+  "cover": "covers/c-f62bb578ee.jpg",
+  "typo": true
+ },
+ "눈에보이지않는세계그림을숨긴힐마아프클린트하이에트환레이크": {
+  "cover": "covers/c-e23a851819.jpg",
+  "typo": true
+ },
+ "드디어만나는일본동화라프카디오헌예이시어도라오자키옮긴이이민철": {
+  "cover": "covers/c-e48e8ed0f0.jpg",
+  "typo": true
+ },
+ "마음요리2자현": {
+  "cover": "covers/c-8726ebc8d1.jpg",
+  "typo": true
+ },
+ "망고와수류탄": {
+  "cover": "covers/c-17e4be69c2.jpg",
+  "typo": true
+ },
+ "망그러진하루dailybook부앙단의일상": {
+  "cover": "covers/c-c77ae5d365.jpg",
+  "typo": true
+ },
+ "모모모모모리커버판밤코": {
+  "cover": "covers/c-b7c8c10611.jpg",
+  "typo": true
+ },
+ "생업生業그징하고도찡한노동의표정들은유": {
+  "cover": "covers/c-159e98fa45.jpg",
+  "typo": true
+ },
+ "선생님과언니가알려주는진짜초등1학년": {
+  "cover": "covers/c-d9ae05de39.jpg",
+  "typo": true
+ },
+ "쉬운것은없다장자크상페저": {
+  "cover": "covers/c-3ca5b46d1f.jpg",
+  "typo": true
+ },
+ "아주사적인영화들하성주": {
+  "cover": "covers/c-4b2a2175e9.jpg",
+  "typo": true
+ },
+ "어느날서선정": {
+  "cover": "covers/c-e5098ac967.jpg",
+  "typo": true
+ },
+ "어린왕자특별필사판생텍쥐페리": {
+  "cover": "covers/c-034ce17d12.jpg",
+  "typo": true
+ },
+ "여성괴물억압과위반사이바바라크리드": {
+  "cover": "covers/c-5f79b2b7da.jpg",
+  "typo": true
+ },
+ "이번역은포항입니다강주리": {
+  "cover": "covers/c-dfbd10b696.jpg",
+  "typo": true
+ },
+ "초판본크리스마스캐럴찰스디킨스": {
+  "cover": "covers/c-91964922a6.jpg",
+  "typo": true
+ },
+ "초판본프랑켄슈타인": {
+  "cover": "covers/c-7723fc4031.jpg",
+  "typo": true
+ },
+ "초판본어린왕자생텍쥐베리": {
+  "cover": "covers/c-e2eb373e78.jpg",
+  "typo": true
+ },
+ "토지천경자에디션전20권박경리": {
+  "cover": "covers/c-8568a20fc5.jpg",
+  "typo": true
+ },
+ "푸코의철학": {
+  "cover": "covers/c-68f7fc7aac.jpg",
+  "typo": true
+ },
+ "해봐야알수있는내가있다리니기록친구리니": {
+  "cover": "covers/c-c0d4b7fcc0.jpg",
+  "typo": true
+ },
+ "행복할거야이래도되나싶을정도로일홍": {
+  "cover": "covers/c-e118f56704.jpg",
+  "typo": true
+ },
+ "허튼생각브리타테켄트럽김서정옮김": {
+  "cover": "covers/c-9bea0e3da4.jpg",
+  "typo": true
  }
 }

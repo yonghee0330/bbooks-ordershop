@@ -64,7 +64,9 @@ for ws in wb:
         # 시트 I열(현재고 수식)만 믿는다 — Shop.gs 실시간 스냅샷과 같은 기준.
         # (I열이 빈 행을 입고-판매로 따로 계산하면 같은 책의 추가 입고행·-1 정정행이 중복 재고로 잡혔음)
         cur = d["cur"] or 0
-        if cur <= 0 or d["cat"] == "굿즈" or d["cat"] is None and False: continue
+        # 품절된 새책은 '재고 없음'(stock 0)으로 남겨 주문 후 입고할 수 있게 한다. 중고는 한 권뿐이라 품절이면 뺀다.
+        if cur <= 0 and not str(d["cat"] or "").startswith("새책"): continue
+        cur = max(cur, 0)
         items.append({"shelf": sid, "shelfName": o.get("name", sid), "cat": d["cat"] or "", "title": d["title"],
                       "barcode": d["barcode"], "price": int(d["price"]), "listPrice": int(d["list"]),
                       "publisher": d["pub"] or "", "stock": int(cur),

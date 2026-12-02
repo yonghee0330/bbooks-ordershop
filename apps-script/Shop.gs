@@ -49,6 +49,8 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 const norm_ = s => String(s || '').replace(/\s+/g, '').toLowerCase();
 const bc_ = v => String(v == null ? '' : v).replace(/\.0$/, '').trim();
 const lineKey_ = l => l.shelf + '|' + (l.barcode || norm_(l.title));
+const isNew_ = cat => String(cat || '').indexOf('새책') === 0;   // 새책·새책(도매): 품절이어도 주문 후 입고 가능
+const MAX_BACKORDER = 5;   // 재고 없는 책 한 번에 주문할 수 있는 최대 권수
 
 // ───────── 재고 예약 ─────────
 /** 상품 id → 예약 수량. 입금확인·준비·발송 + (완료됐지만 아직 재고 스냅샷에 반영 전인 주문) */
@@ -93,8 +95,9 @@ function computeBase_() {
       const d = g[k]; if (d.cat === '굿즈' || d.cat === '기타' || d.cat === '대관' || !(d.price > 0)) return;
       if (HIDE_TITLE_WORDS.some(w => d.title.indexOf(w) >= 0)) return;
       if (HIDE_ITEMS.indexOf(sid + '|' + d.title) >= 0) return;
-      const stock = d.cur || 0;
-      if (stock > 0) items.push({ shelf: sid, shelfName: sid === 'B' ? '비북스 직영' : o.name, cat: d.cat || '', title: d.title, barcode: d.barcode, price: d.price, listPrice: d.list, publisher: d.pub || '', stock: stock, added: d.added });
+      const stock = Math.max(d.cur || 0, 0);
+      // 품절된 새책은 stock 0(재고 없음)으로 남겨 주문 후 입고
+      if (stock > 0 || isNew_(d.cat)) items.push({ shelf: sid, shelfName: sid === 'B' ? '비북스 직영' : o.name, cat: d.cat || '', title: d.title, barcode: d.barcode, price: d.price, listPrice: d.list, publisher: d.pub || '', stock: stock, added: d.added });
     });
   });
   return { generatedAt: startedAt, items: items };   // generatedAt = 계산 '시작' 시각 (이후 완료된 판매는 예약으로 계속 반영)
@@ -117,7 +120,8 @@ function inventory_() {
   const base = readSnapshot_();
   if (!base) return { generatedAt: null, items: [], error: 'snapshot 없음 — Apps Script 에서 setup 을 한 번 실행하세요' };
   const res = reserved_(base.generatedAt);
-  base.items = base.items.map(i => Object.assign({}, i, { stock: i.stock - (res[lineKey_(i)] || 0) })).filter(i => i.stock > 0);
+  base.items = base.items.map(i => Object.assign({}, i, { stock: Math.max(i.stock - (res[lineKey_(i)] || 0), 0) }))
+    .filter(i => i.stock > 0 || isNew_(i.cat));
   return base;
 }
 
@@ -152,13 +156,15 @@ function order_(o) {
   if (!o || !o.name || !o.phone || !o.lines || !o.lines.length) return { ok: false, error: '주문 정보가 부족해요' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email || '')) return { ok: false, error: '이메일을 확인해 주세요' };
   const inv = inventory_().items, map = {}; inv.forEach(i => map[lineKey_(i)] = i);
-  let sub = 0;
+  let sub = 0; const wait = [];
   for (const l of o.lines) {
     const i = map[lineKey_(l)];
-    if (!i) return { ok: false, error: '품절된 책이 있어요: ' + l.title };
-    if (l.qty < 1 || l.qty > i.stock) return { ok: false, error: '재고가 부족해요: ' + l.title };
+    if (!i) return { ok: false, error: '주문할 수 없는 책이 있어요: ' + l.title };
+    if (l.qty < 1 || (l.qty > i.stock && !isNew_(i.cat)) || l.qty > i.stock + MAX_BACKORDER) return { ok: false, error: '재고가 부족해요: ' + l.title };
     l.price = i.price; l.cat = i.cat; l.title = i.title; l.barcode = i.barcode; sub += i.price * l.qty;   // 가격·제목·바코드는 서버 기준
+    if (l.qty > i.stock) { l.backorder = l.qty - i.stock; wait.push(l.shelf + ' ' + l.title + ' ' + l.backorder + '권'); }   // 새책 품절분 = 주문 후 입고
   }
+  if (wait.length) o.memo = '[입고 필요] ' + wait.join(', ') + (o.memo ? ' / ' + o.memo : '');
   const ship = o.method === 'parcel' && sub < FREE_OVER ? SHIP_FEE : 0;
   const no = 'BB-' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const sh = prepareOrderTabIfMissing_();
@@ -167,7 +173,7 @@ function order_(o) {
   row[C.METHOD] = o.method === 'pickup' ? '매장 픽업' : '택배'; row[C.ADDR] = o.address || ''; row[C.DEP] = o.depositor || o.name;
   row[C.MEMO] = o.memo || ''; row[C.SHIP] = ship; row[C.TOTAL] = sub + ship; row[C.JSON] = JSON.stringify(o.lines); row[C.MAIL] = o.email;
   sh.appendRow(row);
-  try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[비북스 도서주문] ' + no + ' · ' + (sub + ship) + '원', o.name + ' / ' + o.phone + '\n' + o.lines.map(l => l.shelf + ' ' + l.title + ' x' + l.qty).join('\n')); } catch (e) {}
+  try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[비북스 도서주문] ' + no + ' · ' + (sub + ship) + '원', o.name + ' / ' + o.phone + '\n' + o.lines.map(l => l.shelf + ' ' + l.title + ' x' + l.qty + (l.backorder ? ' (입고 필요 ' + l.backorder + '권)' : '')).join('\n')); } catch (e) {}
   return { ok: true, no: no, total: sub + ship };
 }
 function prepareOrderTabIfMissing_() { return SpreadsheetApp.getActive().getSheetByName(ORDER_TAB) || prepareOrderTab_(); }

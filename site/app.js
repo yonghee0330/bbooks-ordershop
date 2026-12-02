@@ -33,7 +33,14 @@
   const hrefFor = i => "#/book/" + encodeURIComponent(i.id);
   const byNew = (a, b) => (b.added || "").localeCompare(a.added || "");
   const real = i => Boolean(i.cover) && !i.typo;   // 타이포 표지(직접 만든 글자 표지)는 진짜 표지로 치지 않음
-  const byRecommend = (a, b) => Number(real(b)) - Number(real(a)) || byNew(a, b);
+  // 품절된 새책은 '재고 없음'으로 보이고 주문 후 입고한다(중고는 품절이면 목록에서 빠짐)
+  const soldOut = i => !(i.stock > 0);
+  const isNewCat = c => String(c || "").startsWith("새책");
+  const MAX_WAIT = 5;   // 재고 없는 책 한 번에 주문할 수 있는 권수(Shop.gs MAX_BACKORDER 와 같게)
+  const maxQty = i => soldOut(i) ? MAX_WAIT : i.stock;
+  const WAIT_NOTE = "재고 없는 책은 주문 후 입고해 드려요. 택배·매장 픽업 모두 받기까지 시간이 더 걸릴 수 있어요.";
+  const waitNote = items => items.some(({ i }) => soldOut(i)) ? `<p class="wait-note">${WAIT_NOTE}</p>` : "";
+  const byRecommend = (a, b) => Number(soldOut(a)) - Number(soldOut(b)) || Number(real(b)) - Number(real(a)) || byNew(a, b);
   const defaultSort = NOCOVER ? "title" : "recommend";
   st.sort = defaultSort;
   // 필터 상태를 주소(?shelf=A-0&cat=중고&price=under10&q=…&sort=new)에 담아 그대로 공유할 수 있게 한다
@@ -100,7 +107,7 @@
         author: b ? (b.authors || []).join(", ") : hint, pub: b?.publisher || i.publisher,
         cover: b?.thumbnail || "", typo: Boolean(b?.typo), book: b || null
       };
-    }).filter(i => i.stock > 0 && !(C.hideShelves || []).includes(i.shelf)
+    }).filter(i => (i.stock > 0 || isNewCat(i.cat)) && !(C.hideShelves || []).includes(i.shelf)
       && !(C.hideTitleWords || []).some(w => i.title.includes(w))
       && !(C.hideItems || []).includes(i.shelf + "|" + i.title.trim()));
 
@@ -121,7 +128,7 @@
       if (hit) st.shelf = hit.i.shelf;
     }
     $("#stats").innerHTML =`<span><b>${L.reduce((a, i) => a + Number(i.stock), 0).toLocaleString()}</b>권 주문 가능</span>
-      <span><b>${shelves.size.toLocaleString()}</b>개 운영 서가</span>`;
+      <span><b>${[...shelves.values()].filter(s => s.units > 0).length.toLocaleString()}</b>개 운영 서가</span>`;
     if (NOCOVER) {
       $("#workView").hidden = false;
       $("#workView").textContent = `표지 등록 작업용 · 표지가 없는 책 ${L.filter(i => !real(i)).length.toLocaleString()}종`;
@@ -143,7 +150,7 @@
       recommend: byRecommend, new: byNew, low: (a, b) => a.price - b.price,
       high: (a, b) => b.price - a.price, title: (a, b) => a.name.localeCompare(b.name, "ko")
     };
-    return r.sort(by[st.sort]);
+    return r.sort((a, b) => Number(soldOut(a)) - Number(soldOut(b)) || by[st.sort](a, b));   // 재고 없는 책은 뒤로
   }
 
   function coverHtml(i) {
@@ -165,6 +172,7 @@
   }
 
   function stockHtml(i) {
+    if (soldOut(i)) return `<span class="stock out">재고 없음 · 주문 후 입고</span>`;
     if (i.stock === 1) return `<span class="stock">마지막 1권</span>`;
     return i.stock === 2 ? `<span class="stock">2권 남음</span>` : `<span class="stock" aria-hidden="true">&nbsp;</span>`;
   }
@@ -199,10 +207,11 @@
       while (out.length < n && qs.some(q => q.length)) qs.forEach(q => { if (q.length && out.length < n) out.push(q.shift()) });
       return out;
     };
-    let recent = mix(L.filter(i => i.added && real(i)).sort(byNew).filter(uniqBy()).slice(0, 80), 12);
-    if (recent.length < 6) recent = [...L].filter(i => i.added).sort(byNew).slice(0, 12);
-    const direct = L.filter(i => i.shelf === "B").sort(byRecommend).slice(0, 6);
-    const used = mix(L.filter(i => catOf(i) === "중고" && real(i)).sort(byRecommend).filter(uniqBy()), 6);
+    const H = L.filter(i => !soldOut(i));   // 첫 화면 선반에는 지금 있는 책만
+    let recent = mix(H.filter(i => i.added && real(i)).sort(byNew).filter(uniqBy()).slice(0, 80), 12);
+    if (recent.length < 6) recent = [...H].filter(i => i.added).sort(byNew).slice(0, 12);
+    const direct = H.filter(i => i.shelf === "B").sort(byRecommend).slice(0, 6);
+    const used = mix(H.filter(i => catOf(i) === "중고" && real(i)).sort(byRecommend).filter(uniqBy()), 6);
     for (const [section, rail, books] of [
       ["newSection", "newBooks", recent], ["directSection", "directBooks", direct], ["usedSection", "usedBooks", used]
     ]) {
@@ -380,11 +389,12 @@
             <p class="au">${esc([authorOf(i), b?.pubdate?.slice(0, 4)].filter(Boolean).join(" · "))}</p>
             <p class="price">${priceHtml(i)}</p>
             <dl><dt>판매 서가</dt><dd><button type="button" class="text-button" data-shelf="${esc(i.shelf)}">${esc(shelfOf(i))} <span aria-hidden="true">→</span></button></dd>
-            <dt>재고</dt><dd>${i.stock === 1 ? stockHtml(i) : i.stock + "권"}</dd></dl>
+            <dt>재고</dt><dd>${soldOut(i) ? `<span class="stock out">재고 없음</span>` : i.stock === 1 ? stockHtml(i) : i.stock + "권"}</dd></dl>
+            ${soldOut(i) ? `<p class="wait-note">지금은 재고가 없어 주문 후 입고해 드려요. 택배·매장 픽업 모두 받기까지 시간이 더 걸릴 수 있어요.</p>` : ""}
             <div class="qty">
               <label class="qty-label" for="detailQty">수량</label>
               <button type="button" data-detail-qty="-1" aria-label="수량 줄이기">−</button>
-              <input id="detailQty" type="number" min="1" max="${i.stock}" step="1" inputmode="numeric" value="1">
+              <input id="detailQty" type="number" min="1" max="${maxQty(i)}" step="1" inputmode="numeric" value="1">
               <button type="button" data-detail-qty="1" aria-label="수량 늘리기">+</button>
             </div>
             <div class="det-actions">
@@ -401,7 +411,7 @@
         ${others.length ? `<section class="detail-related others" aria-labelledby="otherTitle">
           <h2 id="otherTitle">다른 서가에도 있어요</h2>
           ${others.map(o => `<a href="${hrefFor(o)}" data-open>
-            <span>${esc(shelfOf(o))} · ${catOf(o)} · 재고 ${o.stock}권</span><b>${won(o.price)}</b>
+            <span>${esc(shelfOf(o))} · ${catOf(o)} · ${soldOut(o) ? "재고 없음" : "재고 " + o.stock + "권"}</span><b>${won(o.price)}</b>
           </a>`).join("")}
         </section>` : ""}
         ${related.length ? `<section class="detail-related" aria-labelledby="relatedTitle">
@@ -417,10 +427,10 @@
 
   function setDetailQty(i, delta = 0) {
     const input = $("#detailQty");
-    input.value = Math.max(1, Math.min(i.stock, Math.trunc(Number(input.value) || 1) + delta));
+    input.value = Math.max(1, Math.min(maxQty(i), Math.trunc(Number(input.value) || 1) + delta));
     const value = Number(input.value);
     $("[data-detail-qty='-1']").setAttribute("aria-disabled", String(value <= 1));
-    $("[data-detail-qty='1']").setAttribute("aria-disabled", String(value >= i.stock));
+    $("[data-detail-qty='1']").setAttribute("aria-disabled", String(value >= maxQty(i)));
     return value;
   }
 
@@ -428,7 +438,7 @@
   // 장바구니와 주문
   const lines = () => Object.entries(cart).flatMap(([id, value]) => {
     const i = byId(id);
-    const q = i ? Math.min(Math.trunc(Number(value) || 0), i.stock) : 0;
+    const q = i ? Math.min(Math.trunc(Number(value) || 0), maxQty(i)) : 0;
     return q > 0 ? [{ i, q }] : [];
   });
 
@@ -444,7 +454,7 @@
   function setQty(id, q) {
     const i = byId(id);
     if (!i) return;
-    q = Math.min(Math.trunc(q), i.stock);
+    q = Math.min(Math.trunc(q), maxQty(i));
     if (q > 0) cart[id] = q;
     else delete cart[id];
     store.set("bb-cart", cart);
@@ -515,11 +525,11 @@
           ${bookCover(i, "shelf-thumb")}
           <div>
             <div class="t">${esc(i.name)}</div>
-            <div class="s">${esc(shelfOf(i))} · ${catOf(i)}</div>
+            <div class="s">${esc(shelfOf(i))} · ${catOf(i)}${soldOut(i) ? ' · <span class="stock out">재고 없음 · 주문 후 입고</span>' : ""}</div>
             <div class="qty">
               <button type="button" data-dec="${esc(i.id)}" aria-label="${esc(i.name)} 수량 줄이기">−</button>
               <output aria-label="${esc(i.name)} 수량">${q}</output>
-              <button type="button" data-inc="${esc(i.id)}" aria-label="${esc(i.name)} 수량 늘리기" aria-disabled="${q >= i.stock}">+</button>
+              <button type="button" data-inc="${esc(i.id)}" aria-label="${esc(i.name)} 수량 늘리기" aria-disabled="${q >= maxQty(i)}">+</button>
               <button type="button" class="rm" data-rm="${esc(i.id)}" aria-label="${esc(i.name)} 삭제">삭제</button>
             </div>
           </div>
@@ -529,6 +539,7 @@
         <div class="sum"><span>상품 소계</span><b>${won(t.sub)}</b></div>
         <div class="sum"><span>예상 배송비</span><b>${won(t.ship)}</b></div>
         <div class="sum"><span>매장 픽업</span><span>무료</span></div>
+        ${waitNote(ls)}
         ${ls.length && C.shipping.freeOver > 0 ? `<div class="ship-progress">
           <span>${remaining ? `무료배송까지 <b>${won(remaining)}</b> 남았어요.` : "<b>무료배송</b>이 적용돼요."}</span>
           <progress max="${C.shipping.freeOver}" value="${Math.min(t.sub, C.shipping.freeOver)}" aria-label="무료배송 기준까지 담은 금액"></progress>
@@ -583,6 +594,7 @@
         <label for="dep">입금자명 (주문자와 다를 때)</label><input id="dep" value="${esc(f.depositor)}">
         <label for="memo">요청사항 (선택)</label><textarea id="memo" rows="2">${esc(f.memo)}</textarea>
         <div class="box" id="sumBox" aria-live="polite"></div>
+        ${waitNote(draft.items)}
         <p class="error" id="formError" role="alert" hidden></p>
         <div class="form-actions"><button type="submit" class="button primary cta">주문 확인으로</button></div>
       </form>`);
@@ -633,7 +645,8 @@
     const f = draft.fields, pickup = f.method === "pickup";
     const modal = modalHtml("주문 확인", `${stepsHtml(1)}
       <div class="box"><h3>주문 도서</h3><ul class="review-lines">${draft.items.map(({ i, q }) =>
-        `<li><div class="sum"><span>${esc(i.name)} × ${q}</span><b>${won(i.price * q)}</b></div></li>`).join("")}</ul>
+        `<li><div class="sum"><span>${esc(i.name)} × ${q}${soldOut(i) ? ' <small class="stock out">재고 없음 · 주문 후 입고</small>' : ""}</span><b>${won(i.price * q)}</b></div></li>`).join("")}</ul>
+        ${waitNote(draft.items)}
       </div>
       <div class="box"><h3>받는 분</h3><dl>
         <dt>받는 방법</dt><dd>${pickup ? "매장 픽업 · " + esc(C.pickupPlace) : "택배 · " + esc(f.address)}</dd>
@@ -661,7 +674,8 @@
       name: f.name, phone: f.phone, email: f.email, method: m, address: m === "parcel" ? f.address : "",
       depositor: f.depositor || f.name, memo: f.memo, shipping: t.ship, total: t.sub + t.ship,
       lines: draft.items.map(({ i, q }) => ({
-        shelf: i.shelf, shelfName: i.shelfName, barcode: i.barcode, title: i.title, cat: i.cat, price: i.price, qty: q
+        shelf: i.shelf, shelfName: i.shelfName, barcode: i.barcode, title: i.title, cat: i.cat, price: i.price, qty: q,
+        ...(soldOut(i) ? { wait: true } : {})
       }))
     };
     const btn = $("#submit"), edit = $("#editOrder"), close = $("[data-close]", $("#modal"));
@@ -717,6 +731,7 @@
         : "<p>입금 계좌는 문자로 안내해 드려요.</p>"}
       </div>
       <p>24시간 안에 입금해 주세요. 입금 확인 후 ${m === "pickup" ? "픽업 안내를" : "발송 안내를"} 드려요.</p>
+      ${order.lines.some(l => l.wait) ? `<p class="wait-note">재고 없는 책은 입고되는 대로 ${m === "pickup" ? "픽업" : "발송"} 안내를 드려요. 받기까지 시간이 더 걸릴 수 있어요.</p>` : ""}
       <p class="copy-status" role="status"></p>
       <button type="button" class="button primary cta" data-close>계속 둘러보기</button>`, "ok");
     open(modal, $("#modalTitle"));
@@ -870,8 +885,8 @@
       drawCart();
       return open($("#drawer"), undefined, el);
     }
-    if (d.inc) return setQty(d.inc, Math.min(cart[d.inc], byId(d.inc).stock) + 1);
-    if (d.dec) return setQty(d.dec, Math.min(cart[d.dec], byId(d.dec).stock) - 1);
+    if (d.inc) return setQty(d.inc, Math.min(cart[d.inc], maxQty(byId(d.inc))) + 1);
+    if (d.dec) return setQty(d.dec, Math.min(cart[d.dec], maxQty(byId(d.dec))) - 1);
     if (d.rm) return setQty(d.rm, 0);
     if ("checkout" in d) return checkout();
     if (d.copy) return copyText(d.copy);

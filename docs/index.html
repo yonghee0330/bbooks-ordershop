@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=261202182424">
+  <link rel="stylesheet" href="style.css?v=261208225917">
 </head>
 <body>
   <div id="page">
@@ -31,11 +31,11 @@
         <div class="wrap category-inner">
           <div class="category-buttons" id="cats">
             <button type="button" class="nav-item" data-c="" aria-pressed="true">전체</button>
-            <button type="button" class="nav-item" data-c="새책" aria-pressed="false">새책</button>
-            <button type="button" class="nav-item" data-c="중고" aria-pressed="false">중고책</button>
+            <button type="button" class="nav-item" data-pick="month" aria-pressed="false">12월 큐레이션</button>
+            <button type="button" class="nav-item" data-pick="prize" aria-pressed="false">0.1평 저자서가</button>
             <button type="button" class="nav-item" data-direct aria-pressed="false">비북스 직영</button>
           </div>
-          <label class="nav-select"><span class="sr-only">점주 서가</span><select id="shelf"><option value="">점주 서가</option></select></label>
+          <label class="nav-select" hidden><span class="sr-only">점주 서가</span><select id="shelf"><option value="">점주 서가</option></select></label>
           <label class="nav-select"><span class="sr-only">가격대</span><select id="priceRange">
             <option value="">가격대</option>
             <option value="under10">1만원 미만</option>
@@ -53,8 +53,8 @@
           <section class="hero" aria-labelledby="heroTitle">
             <div class="hero-copy">
               <p class="place">부천 원미동 동네책방</p>
-              <h1 id="heroTitle">비북스의 서가를<br>온라인에서 만나세요.</h1>
-              <p class="sub">비북스 직영과 0.1평 점주 서가에 꽂힌 책을 한곳에서 골라 보세요.</p>
+              <h1 id="heroTitle">비북스가 고른 책을<br>온라인에서 만나세요.</h1>
+              <p class="sub">써든리의 이달 큐레이션, 0.1평 서가 점주 작가들의 책, 그리고 비북스 직영 서가의 책을 모았어요. 결제는 비북스 네이버 스마트스토어에서 안전하게 할 수 있어요.</p>
               <a class="button primary" href="#catalog" data-catalog>전체 도서 보기 <span aria-hidden="true">→</span></a>
             </div>
             <div class="hero-guide">
@@ -64,49 +64,16 @@
             </div>
           </section>
 
-          <section class="home-section" id="newSection" aria-labelledby="newTitle" hidden>
-            <div class="section-head">
-              <h2 id="newTitle">새로 들어온 책</h2>
-              <div class="section-actions">
-                <button type="button" class="text-button" data-new>최근 입고순으로 보기 <span aria-hidden="true">→</span></button>
-                <div class="rail-controls" role="group" data-rail-controls="newBooks" aria-label="새로 들어온 책 이동">
-                  <button type="button" data-slide="-1" aria-controls="newBooks" aria-label="이전 책">←</button>
-                  <button type="button" data-slide="1" aria-controls="newBooks" aria-label="다음 책">→</button>
-                </div>
-              </div>
-            </div>
-            <div class="rail book-rail" id="newBooks" tabindex="0" aria-label="새로 들어온 책 가로 목록"></div>
-          </section>
+          <div id="curSections"></div>
 
           <section class="home-section" id="directSection" aria-labelledby="directTitle" hidden>
             <div class="section-head">
-              <h2 id="directTitle">비북스 직영 추천</h2>
+              <div><p class="cur-kicker">비북스 자체 판매 도서</p><h2 id="directTitle">비북스 직영 서가</h2></div>
               <button type="button" class="text-button" data-direct>직영 서가 보기 <span aria-hidden="true">→</span></button>
             </div>
             <div class="rail book-rail" id="directBooks" tabindex="0" aria-label="비북스 직영 추천 가로 목록"></div>
           </section>
 
-          <section class="home-section" id="usedSection" aria-labelledby="usedTitle" hidden>
-            <div class="section-head">
-              <h2 id="usedTitle">중고책 모아보기</h2>
-              <button type="button" class="text-button" data-c="중고">중고책 전체 보기 <span aria-hidden="true">→</span></button>
-            </div>
-            <div class="rail book-rail" id="usedBooks" tabindex="0" aria-label="중고책 가로 목록"></div>
-          </section>
-
-          <section class="home-section" id="ownerSection" aria-labelledby="ownerTitle" hidden>
-            <div class="section-head">
-              <h2 id="ownerTitle">점주 서가 둘러보기</h2>
-              <div class="section-actions">
-                <button type="button" class="text-button" data-shelf-picker>서가 선택 <span aria-hidden="true">↑</span></button>
-                <div class="rail-controls" role="group" data-rail-controls="ownerShelves" aria-label="점주 서가 이동">
-                  <button type="button" data-slide="-1" aria-controls="ownerShelves" aria-label="이전 서가">←</button>
-                  <button type="button" data-slide="1" aria-controls="ownerShelves" aria-label="다음 서가">→</button>
-                </div>
-              </div>
-            </div>
-            <div class="rail shelf-rail" id="ownerShelves" tabindex="0" aria-label="점주 서가 가로 목록"></div>
-          </section>
         </div>
 
         <p id="workView" class="work-view" hidden></p>
@@ -144,7 +111,7 @@
         <div class="footer-guide">
           <h2>배송·교환 안내</h2>
           <p id="footerShipping"></p>
-          <p>입금 확인 후 서가의 책을 모아 발송하거나 픽업을 안내해 드려요.</p>
+          <p>네이버 스토어에 등록된 책은 스마트스토어에서 결제·배송돼요. 그 밖의 책은 입금 확인 후 발송하거나 픽업을 안내해 드려요.</p>
           <p>중고책은 변색·밑줄 등 사용감이 있을 수 있어요. 교환 문의 시 주문번호와 도서 상태를 알려 주세요.</p>
         </div>
       </div>
@@ -154,7 +121,7 @@
   <div id="scrim" hidden></div>
   <aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" tabindex="-1" hidden></aside>
   <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1" hidden></div>
-  <script src="config.js?v=261202182424"></script>
-  <script src="app.js?v=261202182424"></script>
+  <script src="config.js?v=261208225917"></script>
+  <script src="app.js?v=261208225917"></script>
 </body>
 </html>

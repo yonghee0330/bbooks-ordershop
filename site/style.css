@@ -728,3 +728,24 @@ footer h2 { font-size: 15px; }
   .section-actions [data-new] { max-width: 78px; }
   .field-pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+
+/* 큐레이션 사이트 (2026-12-08): 써든리 큐레이션·0.1평 저자서가·직영, 네이버 스토어 결제 */
+.cur-section + .cur-section, #curSections + .home-section { border-top: 1px solid var(--line); padding-top: clamp(24px, 3vw, 38px); }
+.cur-kicker { margin: 0 0 4px; color: var(--head); font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+.cur-desc { max-width: 760px; margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.cur-section.prize .cur-kicker { color: #8a5a12; }
+.button.naver { background: #03c75a; border-color: #03c75a; color: #fff; }
+.button.naver:hover { background: #02b351; }
+.card .naver { align-self: flex-start; min-height: 32px; padding: 3px 10px; margin-top: 8px; font-size: 12px; }
+.button.naver.big { min-width: 220px; min-height: 48px; font-size: 16px; }
+.card .ghost { align-self: flex-start; min-height: 32px; padding: 3px 10px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.naver-note { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.cur-note { background: var(--soft); border-radius: 10px; padding: 16px 18px; }
+.cur-note .desc { margin: 6px 0 0; }
+.cur-tags { margin: 10px 0 0; color: var(--head); font-size: 13px; font-weight: 700; }
+.cur-section .section-head > div:first-child, #directSection .section-head > div:first-child { flex: 1 1 auto; min-width: 0; }
+.section-actions .text-button, .section-head > .text-button { white-space: nowrap; flex: none; }
+@media (max-width: 640px) {
+  .cur-section .section-head, #directSection .section-head { flex-wrap: wrap; align-items: flex-end; }
+  .cur-section .rail-controls { display: none; }
+}

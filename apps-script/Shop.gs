@@ -31,13 +31,15 @@ const HIDE_ITEMS = [   // 개별 상품 제외: '서가|시트 제목'
 const HIDE_SHELVES = ['S-1', 'S-2', 'C-71'];   // C-71 = 성인 인증이 필요한 도서(BL 만화) 서가   // 비활성 서가: 사이트에 표시하지 않음 (점주 탭 상태를 '제외'로 바꿔도 같은 효과)
 
 // ───────── 웹앱 ─────────
-function doGet(e) {
+/** 2026-12-07: 웹 앱 입구(doGet·doPost)는 같은 프로젝트의 비북스 Code.gs가 맡고, 주문 사이트 요청(GET ?action=inventory|lookup, POST {action:'order'})만 여기로 넘긴다.
+ *  이 파일에 doGet·doPost를 다시 만들면 Code.gs를 덮어써서 점주 페이지·POS 반영이 멈춘다. */
+function shopGet_(e) {
   const a = (e.parameter || {}).action;
   if (a === 'inventory') return out_(inventory_());
   if (a === 'lookup') return out_(lookup_(e.parameter.no, e.parameter.phone));
   return out_({ ok: true });
 }
-function doPost(e) {
+function shopPost_(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const b = JSON.parse(e.postData.contents);

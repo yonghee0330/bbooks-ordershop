@@ -16,7 +16,9 @@
   };
 
   let L = [], BOOKS = {}, cart = store.get("bb-cart", {});
-  const st = { q: "", shelf: "", cat: "", price: "", sort: "recommend", shown: 48 };
+  let SETS = [], NAVER = {};
+  const curOf = new Map();   // 시트 항목(서가|제목) → [{set, book}] : 써든리 큐레이션·점주 작가 코너에 든 책
+  const st = { q: "", shelf: "", cat: "", price: "", pick: "", sort: "recommend", shown: 48 };
   const NOCOVER = new URLSearchParams(location.search).has("nocover");
   const PAGE = 48, TS = Math.floor(Date.now() / 60000);
   const booksById = new Map(), shelves = new Map();
@@ -44,7 +46,11 @@
   const defaultSort = NOCOVER ? "title" : "recommend";
   st.sort = defaultSort;
   // 필터 상태를 주소(?shelf=A-0&cat=중고&price=under10&q=…&sort=new)에 담아 그대로 공유할 수 있게 한다
-  const URL_KEYS = ["shelf", "cat", "price", "q", "sort"];
+  const URL_KEYS = ["shelf", "cat", "price", "q", "sort", "pick"];
+  const sheetKey = i => i.virtual ? i.id : i.shelf + "|" + String(i.title).trim();
+  const naverUrl = i => NAVER[sheetKey(i)] ? "https://smartstore.naver.com/b-books/products/" + NAVER[sheetKey(i)] : "";
+  const PICKS = { month: "12월 큐레이션", prize: "0.1평 저자서가" };
+  const inPick = (i, pick) => (curOf.get(sheetKey(i)) || []).some(c => c.set.kind === pick);
   const P0 = new URLSearchParams(location.search);
   URL_KEYS.forEach(k => { if (P0.get(k)) st[k] = P0.get(k); });
   function listUrl() {
@@ -83,11 +89,18 @@
       return r.json();
     };
 
-    const [inv, books, overrides] = await Promise.all([
+    const [inv, books, overrides, curation, naver] = await Promise.all([
       live().then(snapshot => snapshot || data("inventory")),
       data("books").catch(() => ({})),
-      data("overrides").catch(() => ({}))
+      data("overrides").catch(() => ({})),
+      data("curation").catch(() => ({ sets: [] })),
+      data("naver").catch(() => ({}))
     ]);
+    SETS = curation.sets || [];
+    NAVER = naver || {};
+    SETS.forEach(set => set.books.forEach(book => {
+      if (book.key) (curOf.get(book.key) || curOf.set(book.key, []).get(book.key)).push({ set, book });
+    }));
     BOOKS = { ...books, ...store.get("bb-kk", {}) };
     for (const [k, o] of Object.entries(overrides)) {
       const b = { ...(BOOKS[k] || {}) };
@@ -109,7 +122,19 @@
       };
     }).filter(i => (i.stock > 0 || isNewCat(i.cat)) && !(C.hideShelves || []).includes(i.shelf)
       && !(C.hideTitleWords || []).some(w => i.title.includes(w))
-      && !(C.hideItems || []).includes(i.shelf + "|" + i.title.trim()));
+      && !(C.hideItems || []).includes(i.shelf + "|" + i.title.trim())
+      && (i.shelf === "B" || curOf.has(sheetKey(i))));   // 큐레이션 사이트: 비북스 직영 + 써든리 큐레이션 + 0.1평 저자서가만 보임
+    // 시트에 같은 서가·같은 제목 줄이 두 개(재고 있는 줄 + 빈 줄)면 재고 있는 줄만 보인다
+    const stocked = new Set(L.filter(i => i.stock > 0).map(sheetKey));
+    L = L.filter(i => i.stock > 0 || !stocked.has(sheetKey(i)));
+    SETS.forEach(set => set.books.filter(b => !b.key).forEach(b => {
+      const key = "cur|" + b.id;
+      L.push({ shelf: b.shelf, shelfName: b.shelfLabel.replace(/^\S+\s*/, "") || b.shelf, cat: "새책", title: key, barcode: "",
+        price: b.price, listPrice: 0, publisher: b.publisher, stock: 0, added: "", id: key, name: b.title, author: b.author,
+        pub: b.publisher, cover: b.cover, typo: false, virtual: true,
+        book: { isbn: b.isbn, title: b.title, authors: [b.author], publisher: b.publisher, contents: b.desc, pubdate: b.pubdate } });
+      curOf.set(key, [{ set, book: b }]);
+    }));
 
     for (const i of L) {
       if (!booksById.has(i.id)) booksById.set(i.id, i);
@@ -143,7 +168,7 @@
   function filtered() {
     const q = norm(st.q);
     const range = ranges[st.price];
-    const r = L.filter(i => (!NOCOVER || !real(i)) && (!st.shelf || i.shelf === st.shelf)
+    const r = L.filter(i => (!NOCOVER || !real(i)) && (!st.shelf || i.shelf === st.shelf) && (!st.pick || inPick(i, st.pick))
       && (!st.cat || catOf(i) === st.cat) && (!range || (i.price >= range[0] && i.price < range[1]))
       && (!q || norm([i.name, i.title, i.author, i.pub, i.shelfName, i.shelf].join(" ")).includes(q)));
     const by = {
@@ -186,49 +211,56 @@
         <p class="au">${esc(authorOf(i)) || "&nbsp;"}</p>
         <div class="book-meta">${tagHtml(i)}<span class="shelf">${esc(shelfOf(i))}</span></div>
         ${NOCOVER ? `<p class="au sheet-title">시트 제목 · ${esc(i.title)}</p>` : ""}
-        <p class="price">${priceHtml(i)}</p>${stockHtml(i)}
-        <button type="button" class="button add" data-add>담기</button>
+        <p class="price">${priceHtml(i)}</p>${i.virtual ? `<span class="stock">매장 문의</span>` : stockHtml(i)}
+        ${buyHtml(i)}
       </div>
     </article>`;
   }
 
+  // 네이버 스토어에 등록된 책은 네이버에서 결제, 아니면 기존 주문(담기), 재고에 없는 큐레이션 책은 매장 문의
+  function buyHtml(i, big = false) {
+    const url = naverUrl(i);
+    if (url) return `<a class="button naver${big ? " big" : ""}" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(i.name)} 네이버 스토어에서 구매">네이버에서 구매</a>`;
+    if (i.virtual) return big ? "" : `<span class="button add ghost" aria-hidden="true">매장 문의</span>`;
+    return `<button type="button" class="button add" data-add>담기</button>`;
+  }
+
   function hasFilters() {
-    return Boolean(st.q.trim() || st.shelf || st.cat || st.price);
+    return Boolean(st.q.trim() || st.shelf || st.cat || st.price || st.pick);
   }
 
   function drawHome() {
     if (homeDrawn || NOCOVER) return;
     homeDrawn = true;
-    const uniqBy = () => { const seen = new Set(); return i => { const k = norm(i.name); if (seen.has(k)) return false; seen.add(k); return true; } };
-    // 한 서가가 선반을 독차지하지 않게 서가별로 번갈아 뽑는다
-    const mix = (list, n) => {
-      const g = new Map(); list.forEach(i => (g.get(i.shelf) || g.set(i.shelf, []).get(i.shelf)).push(i));
-      const qs = [...g.values()], out = [];
-      while (out.length < n && qs.some(q => q.length)) qs.forEach(q => { if (q.length && out.length < n) out.push(q.shift()) });
-      return out;
-    };
-    const H = L.filter(i => !soldOut(i));   // 첫 화면 선반에는 지금 있는 책만
-    let recent = mix(H.filter(i => i.added && real(i)).sort(byNew).filter(uniqBy()).slice(0, 80), 12);
-    if (recent.length < 6) recent = [...H].filter(i => i.added).sort(byNew).slice(0, 12);
-    const direct = H.filter(i => i.shelf === "B").sort(byRecommend).slice(0, 6);
-    const used = mix(H.filter(i => catOf(i) === "중고" && real(i)).sort(byRecommend).filter(uniqBy()), 6);
-    for (const [section, rail, books] of [
-      ["newSection", "newBooks", recent], ["directSection", "directBooks", direct], ["usedSection", "usedBooks", used]
-    ]) {
-      $("#" + section).hidden = !books.length;
-      $("#" + rail).innerHTML = books.map(card).join("");
-    }
-
-    const owners = [...shelves.values()].filter(s => s.i.shelf !== "B")
-      .sort((a, b) => b.books.filter(real).length - a.books.filter(real).length).slice(0, 8);
-    $("#ownerSection").hidden = !owners.length;
-    $("#ownerShelves").innerHTML = owners.map(({ i, units, books }) => {
-      const covers = [...books].sort(byRecommend).slice(0, 3).map(b => bookCover(b, "shelf-thumb")).join("");
-      return `<button type="button" class="shelf-card" data-shelf="${esc(i.shelf)}">
-        <span class="shelf-covers">${covers}</span><span class="shelf-card-info"><strong>${esc(i.shelfName)}</strong>
-        <span>${esc(i.shelf)} · ${units.toLocaleString()}권</span></span>
-      </button>`;
+    const itemOf = new Map();
+    curOf.forEach((list, key) => list.forEach(({ book }) => { const i = L.find(x => sheetKey(x) === key || x.id === key); if (i) itemOf.set(book.id, i); }));
+    // 써든리 큐레이션 세트·점주 작가 코너: 세트 순서 그대로, 세트 소개 글과 함께
+    $("#curSections").innerHTML = SETS.map((set, n) => {
+      const books = set.books.map(b => itemOf.get(b.id)).filter(Boolean);
+      if (!books.length) return "";
+      const railId = "curRail" + n;
+      return `<section class="home-section cur-section${set.kind === "prize" ? " prize" : ""}" aria-labelledby="curTitle${n}">
+        <div class="section-head">
+          <div><p class="cur-kicker">${set.kind === "prize" ? "0.1평 저자서가" : "써든리의 12월 큐레이션"}</p>
+            <h2 id="curTitle${n}">${esc(set.name)}</h2></div>
+          <div class="section-actions">
+            <button type="button" class="text-button" data-pick="${set.kind}">${set.kind === "prize" ? "저자서가 전체" : "큐레이션 전체"} <span aria-hidden="true">→</span></button>
+            <div class="rail-controls" role="group" data-rail-controls="${railId}" aria-label="${esc(set.name)} 이동">
+              <button type="button" data-slide="-1" aria-controls="${railId}" aria-label="이전 책">←</button>
+              <button type="button" data-slide="1" aria-controls="${railId}" aria-label="다음 책">→</button>
+            </div>
+          </div>
+        </div>
+        ${set.desc ? `<p class="cur-desc">${esc(set.desc)}</p>` : ""}
+        <div class="rail book-rail" id="${railId}" tabindex="0" aria-label="${esc(set.name)} 가로 목록">${books.map(card).join("")}</div>
+      </section>`;
     }).join("");
+    $$("#curSections [data-rail-controls]").forEach(controls => {
+      document.getElementById(controls.dataset.railControls).addEventListener("scroll", updateRailControls, { passive: true });
+    });
+    const direct = L.filter(i => i.shelf === "B" && !soldOut(i)).sort(byRecommend).slice(0, 12);
+    $("#directSection").hidden = !direct.length;
+    $("#directBooks").innerHTML = direct.map(card).join("");
   }
 
   function render({ append = false } = {}) {
@@ -237,8 +269,9 @@
     $("#catalogTitle").hidden = !searching;
     $("#allTitle").hidden = searching;
     $("#catalog").setAttribute("aria-labelledby", searching ? "catalogTitle" : "allTitle");
-    $$("#cats [data-c], #cats [data-direct]").forEach(button => {
+    $$("#cats [data-c], #cats [data-direct], #cats [data-pick]").forEach(button => {
       const on = button.hasAttribute("data-direct") ? st.shelf === "B"
+        : button.hasAttribute("data-pick") ? st.pick === button.dataset.pick
         : button.dataset.c ? button.dataset.c === st.cat : !searching;
       button.classList.toggle("on", on);
       button.setAttribute("aria-pressed", String(on));
@@ -252,6 +285,7 @@
       ["q", st.q.trim() && `검색어 ‘${st.q.trim()}’`],
       ["cat", st.cat && (st.cat === "중고" ? "중고책" : st.cat)],
       ["shelf", st.shelf && (shelves.has(st.shelf) ? shelfOf(shelves.get(st.shelf).i) : st.shelf)],
+      ["pick", st.pick && PICKS[st.pick]],
       ["price", st.price && $("#priceRange").selectedOptions[0]?.textContent]
     ];
     $("#filters").hidden = !searching;
@@ -389,7 +423,10 @@
             <p class="au">${esc([authorOf(i), b?.pubdate?.slice(0, 4)].filter(Boolean).join(" · "))}</p>
             <p class="price">${priceHtml(i)}</p>
             <dl><dt>판매 서가</dt><dd><button type="button" class="text-button" data-shelf="${esc(i.shelf)}">${esc(shelfOf(i))} <span aria-hidden="true">→</span></button></dd>
-            <dt>재고</dt><dd>${soldOut(i) ? `<span class="stock out">재고 없음</span>` : i.stock === 1 ? stockHtml(i) : i.stock + "권"}</dd></dl>
+            <dt>재고</dt><dd>${i.virtual ? "매장 문의" : soldOut(i) ? `<span class="stock out">재고 없음</span>` : i.stock === 1 ? stockHtml(i) : i.stock + "권"}</dd></dl>
+            ${naverUrl(i) ? `<div class="det-actions">${buyHtml(i, true)}</div>
+            <p class="naver-note">결제와 배송은 비북스 네이버 스마트스토어에서 진행돼요. (택배 ${won(C.shipping.fee)} · ${won(C.shipping.freeOver)} 이상 무료)</p>`
+            : i.virtual ? `<p class="wait-note">지금은 온라인 재고가 없어요. 매장이나 비북스 인스타그램으로 문의해 주세요.</p>` : `
             ${soldOut(i) ? `<p class="wait-note">지금은 재고가 없어 주문 후 입고해 드려요. 택배·매장 픽업 모두 받기까지 시간이 더 걸릴 수 있어요.</p>` : ""}
             <div class="qty">
               <label class="qty-label" for="detailQty">수량</label>
@@ -400,9 +437,14 @@
             <div class="det-actions">
               <button type="button" class="button add" data-add>장바구니에 담기</button>
               <button type="button" class="button primary" data-buy>바로 주문</button>
-            </div>
+            </div>`}
           </div>
         </div>
+        ${(curOf.get(sheetKey(i)) || curOf.get(i.id) || []).map(({ set, book }) => `<section class="detail-related cur-note" aria-label="큐레이션 노트">
+          <p class="cur-kicker">${set.kind === "prize" ? "0.1평 저자서가" : "써든리의 12월 큐레이션"} · ${esc(set.name)}</p>
+          ${book.desc ? `<p class="desc">${esc(book.desc)}</p>` : ""}
+          ${book.tags?.length ? `<p class="cur-tags">${book.tags.map(esc).join(" ")}</p>` : ""}
+        </section>`).join("")}
         <section class="detail-related" aria-labelledby="descriptionTitle">
           <h2 id="descriptionTitle">책 소개</h2>
           <p class="desc">${b?.contents ? esc(b.contents) : "등록된 책 소개가 없어요."}</p>
@@ -420,7 +462,7 @@
           <div class="rail book-rail" tabindex="0" aria-label="이 서가의 다른 책 가로 목록">${related.map(card).join("")}</div>
         </section>` : ""}
       </article>`;
-    setDetailQty(i);
+    if ($("#detailQty")) setDetailQty(i);
     markCartButtons();
     enrich([i, ...related]);
   }
@@ -826,7 +868,7 @@
   }
 
   function resetBrowse() {
-    browse({ q: "", shelf: "", cat: "", price: "", sort: defaultSort }, "top");
+    browse({ q: "", shelf: "", cat: "", price: "", pick: "", sort: defaultSort }, "top");
   }
 
   document.addEventListener("click", e => {
@@ -854,7 +896,8 @@
       return showCatalog();
     }
     if ("c" in d) return browse({ cat: d.c }, "results");
-    if ("direct" in d) return browse({ shelf: "B" }, "results");
+    if ("direct" in d) return browse({ shelf: "B", pick: "" }, "results");
+    if ("pick" in d) return browse({ pick: d.pick, shelf: "" }, "results");
     if ("shelf" in d) return browse({ shelf: d.shelf }, "results");
     if ("new" in d) return browse({ sort: "new" }, "results");
     if ("clear" in d) return browse({ [d.clear]: "" }, "results");
